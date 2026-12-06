@@ -6,9 +6,15 @@
 <title>Model Lineage</title>
 <style>
   :root {
-    --bg: #fbfbf9; --panel: #ffffff; --ink: #1f2328; --muted: #646a73; --line: #e3e3de;
-    --claude: #c96442; --gpt: #10a37f; --gemini: #3b6fd8; --accent: #1f2328;
+    color-scheme: light dark;
+    --bg: light-dark(#fbfbf9, #15171a); --panel: light-dark(#ffffff, #1d2024); --ink: light-dark(#1f2328, #e8e9eb);
+    --muted: light-dark(#646a73, #a0a6ae); --line: light-dark(#e3e3de, #33373d); --lane: light-dark(#f0f0ec, #262a2f);
+    --hover: light-dark(#f3f3ef, #262a2f); --accent: light-dark(#1f2328, #e8e9eb); --on-accent: light-dark(#ffffff, #15171a);
+    --claude: light-dark(#c96442, #e08a6a); --gpt: light-dark(#10a37f, #3cc49d); --gemini: light-dark(#3b6fd8, #7aa2f0);
   }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   * { box-sizing: border-box; }
   body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
   main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
@@ -25,13 +31,13 @@
   input[type=search] { min-width: 260px; }
   .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .toggle button { font: inherit; padding: 7px 12px; border: 0; background: var(--panel); cursor: pointer; color: var(--muted); }
-  .toggle button[aria-pressed=true] { background: var(--accent); color: #fff; }
+  .toggle button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
   .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
   svg text { font: 12px system-ui, sans-serif; fill: var(--muted); }
   svg .lane-label { fill: var(--ink); font-weight: 600; }
   svg .dot { cursor: pointer; }
   svg .dot:focus { outline: none; }
-  svg .dot.selected circle.mark { stroke: var(--ink); stroke-width: 3; }
+  svg .dot.selected circle.mark { stroke: var(--ink) !important; stroke-width: 3; }
   .legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: 13px; margin: 8px 2px 0; }
   .detail { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-top: 14px; min-height: 64px; }
   .detail h3 { margin: 0 0 4px; font-size: 17px; }
@@ -44,7 +50,7 @@
   th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; }
   tr.row { cursor: pointer; }
-  tr.row:hover, tr.row.selected { background: #f3f3ef; }
+  tr.row:hover, tr.row.selected { background: var(--hover); }
   @media (max-width: 720px) { .axes { grid-template-columns: 1fr; } input[type=search] { min-width: 0; width: 100%; } }
 </style>
 </head>
@@ -92,11 +98,14 @@
 const state = { mode: "family", pick: "claude", selected: null };
 let D, lines, releases, roles, families;
 
-const famColor = id => getComputedStyle(document.documentElement).getPropertyValue("--" + id).trim();
+const famColor = id => `var(--${id})`;
 const fmtDate = s => new Date(s + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 const el = (tag, attrs = {}, text) => {
   const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  // Paint goes through style so CSS variables (and light/dark colors) work inside SVG.
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "fill" || k === "stroke") n.style.setProperty(k, v); else n.setAttribute(k, v);
+  }
   if (text != null) n.textContent = text;
   return n;
 };
@@ -193,12 +202,12 @@ function drawChart(ls, inView) {
 
   for (const y of [2024, 2025, 2026]) {
     const xx = x(y + "-01-01");
-    svg.appendChild(el("line", { x1: xx, x2: xx, y1: top - 14, y2: height, stroke: "#e3e3de" }));
+    svg.appendChild(el("line", { x1: xx, x2: xx, y1: top - 14, y2: height, stroke: "var(--line)" }));
     svg.appendChild(el("text", { x: xx + 4, y: top - 18 }, String(y)));
   }
   ls.forEach(l => {
     const y = laneY[l.id];
-    svg.appendChild(el("line", { x1: left, x2: width - right, y1: y, y2: y, stroke: "#f0f0ec" }));
+    svg.appendChild(el("line", { x1: left, x2: width - right, y1: y, y2: y, stroke: "var(--lane)" }));
     const label = state.mode === "role" ? families[l.family].name + " " + l.name : l.name;
     svg.appendChild(el("text", { x: 12, y: y - 2, class: "lane-label" }, label.length > 26 ? label.slice(0, 25) + "…" : label));
     svg.appendChild(el("text", { x: 12, y: y + 14 }, roles[l.role].label));
@@ -224,7 +233,7 @@ function drawChart(ls, inView) {
     const hollow = r.kind === "new-tier" || r.kind === "rename";
     g.appendChild(el("circle", {
       class: "mark", cx: x(r.date), cy: laneY[r.line], r: radius,
-      fill: hollow ? "#fff" : color, stroke: color, "stroke-width": hollow ? 2.5 : 1.5,
+      fill: hollow ? "var(--panel)" : color, stroke: color, "stroke-width": hollow ? 2.5 : 1.5,
       "fill-opacity": r.confidence === "unverified" && !hollow ? 0.3 : 1
     }));
     g.appendChild(el("title", {}, r.name + " · " + fmtDate(r.date)));
@@ -302,16 +311,20 @@ function select(id) {
   render();
 }
 
+// Links use one plain name: #gpt (a family), #tier-flagship (one tier across labs) or #m-gpt-6-astra (a model).
 let lastHash = "";
 function writeHash() {
-  lastHash = `${state.mode}=${state.pick}` + (state.selected ? `&model=${state.selected}` : "");
+  lastHash = state.selected ? "m-" + state.selected : state.mode === "family" ? state.pick : "tier-" + state.pick;
   history.replaceState(null, "", "#" + lastHash);
 }
 function readHash() {
-  const p = new URLSearchParams(location.hash.slice(1));
-  if (p.get("family") && families[p.get("family")]) { state.mode = "family"; state.pick = p.get("family"); }
-  if (p.get("role") && roles[p.get("role")]) { state.mode = "role"; state.pick = p.get("role"); }
-  if (p.get("model") && releases[p.get("model")]) state.selected = p.get("model");
+  const h = location.hash.slice(1);
+  if (families[h]) { state.mode = "family"; state.pick = h; }
+  else if (h.startsWith("tier-") && roles[h.slice(5)]) { state.mode = "role"; state.pick = h.slice(5); }
+  else if (h.startsWith("m-") && releases[h.slice(2)]) {
+    const r = releases[h.slice(2)];
+    state.mode = "family"; state.pick = lines[r.line].family; state.selected = r.id;
+  }
 }
 window.addEventListener("resize", () => D && render());
 window.addEventListener("hashchange", () => {
