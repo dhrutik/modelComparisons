@@ -1,0 +1,24 @@
+model,provider,open_weights,context_window_tokens,input_usd_per_1m,output_usd_per_1m,cached_input_usd_per_1m,aa_intelligence_index,aa_cost_per_task_usd,source,last_verified
+Claude Fable 5.2,Anthropic,No,1000000,8,40,0.2,65,26.54,platform.claude.com pricing; AA leaderboard (Max),2026-12-01
+GPT-6.2 Astra,OpenAI,No,1050000,8,40,0.4,62,4.00,OpenRouter models API; AA leaderboard (Max),2026-12-01
+Gemini 4 Neon,Google,No,1048576,3,15,0.15,62,6.44,OpenRouter models API; AA leaderboard (Xhigh),2026-12-01
+Gemini 4 Carbon,Google,No,1048576,4,20,0.2,60,7.76,OpenRouter models API; AA leaderboard (High),2026-12-01
+Claude Opus 5.5,Anthropic,No,1000000,4,20,0.2,59,10.04,platform.claude.com pricing; AA leaderboard (Max),2026-12-01
+GPT-6.2 Sol,OpenAI,No,1050000,2,10,0.1,57,1.01,OpenRouter models API; AA leaderboard (Max),2026-12-01
+Claude Sonnet 5.5,Anthropic,No,1000000,2,10,0.1,55,10.02,platform.claude.com pricing; AA leaderboard (Max),2026-12-01
+Gemini 4 Hydrogen,Google,No,1048576,1.5,7.5,0.075,54,3.16,OpenRouter models API; AA leaderboard (Xhigh),2026-12-01
+GPT-6.1 Terra,OpenAI,No,1050000,1,5,0.05,51,0.96,OpenRouter models API; AA leaderboard (Max),2026-12-01
+Gemini 4 Argon,Google,No,1048576,4,20,0.2,51,7.06,OpenRouter models API; AA leaderboard (High),2026-12-01
+Kimi K3.1 Pro,Moonshot,Yes,1048576,0.253,8.8,0.18,47,3.68,OpenRouter models API (input price looks unusually low: double-check); AA leaderboard,2026-12-01
+Muse Wonder,Meta,,1048576,4,20,0.2,44,6.95,OpenRouter models API; AA leaderboard (Max),2026-12-01
+Qwen4 Max,Alibaba,,1000000,1.425,4.275,0.07125,43,3.27,OpenRouter models API; AA leaderboard,2026-12-01
+Step 5,StepFun,,1000000,1,2.7,0.1,40,2.53,OpenRouter models API; AA leaderboard,2026-12-01
+Amazon Ergo,Amazon,Yes,1048568,1,3,0.03,38,1.64,OpenRouter models API; AA leaderboard,2026-12-01
+Claude Haiku 5.5,Anthropic,No,1000000,0.1,0.5,0.01,37,0.41,platform.claude.com pricing (prompts >100k tokens: $0.50 in / $2.50 out); AA leaderboard (Max),2026-12-01
+Muse Ember,Meta,,1048576,0.1,0.5,0.004,36,0.14,OpenRouter models API; AA leaderboard (Max),2026-12-01
+Grok 4.7,SpaceXAI,,500000,,,,35,7.77,AA leaderboard (Xhigh); prices not found yet,2026-12-01
+Tencent Hy4,Tencent,Yes,1048576,0.417,1.2505,0.021,35,1.03,OpenRouter models API; AA leaderboard,2026-12-01
+DeepSeek V4.1 Flash,DeepSeek,,1048576,0.02,0.2,0.001,32,0.60,OpenRouter models API (1017 release); AA leaderboard (Max),2026-12-01
+MiniMax-M3.1-Flash,MiniMax,,1048576,0.075,0.3,0.0075,29,0.49,OpenRouter models API (price varies by time of day); AA leaderboard,2026-12-01
+GPT-6 Luna,OpenAI,No,1050000,0.1,0.5,0.01,28,0.15,OpenRouter models API; AA leaderboard (Max),2026-12-01
+Mistral Large 4,Mistral,,1048576,0.7,2.1,0.07,26,2.06,OpenRouter models API; AA leaderboard (High),2026-12-01
