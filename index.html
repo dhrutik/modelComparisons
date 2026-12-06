@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Lineage</title>
+<style>
+  :root {
+    --bg: #fbfbf9; --panel: #ffffff; --ink: #1f2328; --muted: #646a73; --line: #e3e3de;
+    --claude: #c96442; --gpt: #10a37f; --gemini: #3b6fd8; --accent: #1f2328;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 8px; }
+  .axes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .axis { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .axis b { display: block; margin-bottom: 4px; }
+  .axis p { margin: 0; color: var(--muted); font-size: 14px; }
+  .notes { color: var(--muted); font-size: 14px; margin: 10px 0 0; padding-left: 18px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  input[type=search], select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  input[type=search] { min-width: 260px; }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .toggle button { font: inherit; padding: 7px 12px; border: 0; background: var(--panel); cursor: pointer; color: var(--muted); }
+  .toggle button[aria-pressed=true] { background: var(--accent); color: #fff; }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  svg text { font: 12px system-ui, sans-serif; fill: var(--muted); }
+  svg .lane-label { fill: var(--ink); font-weight: 600; }
+  svg .dot { cursor: pointer; }
+  svg .dot:focus { outline: none; }
+  svg .dot.selected circle.mark { stroke: var(--ink); stroke-width: 3; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: 13px; margin: 8px 2px 0; }
+  .detail { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-top: 14px; min-height: 64px; }
+  .detail h3 { margin: 0 0 4px; font-size: 17px; }
+  .detail .meta { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--line); margin-left: 6px; color: var(--muted); }
+  .badge.unverified { border-style: dashed; }
+  a.link { color: inherit; }
+  button.linklike { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  tr.row { cursor: pointer; }
+  tr.row:hover, tr.row.selected { background: #f3f3ef; }
+  @media (max-width: 720px) { .axes { grid-template-columns: 1fr; } input[type=search] { min-width: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Model lineage</h1>
+  <p class="sub">Claude, GPT and Gemini releases since 2024. <span id="asof"></span></p>
+
+  <h2>What changes across generations</h2>
+  <div class="axes">
+    <div class="axis"><b>Generation</b><p>What the model can do at all: harder, longer multi-step work, more reliable tool use, larger context, newer knowledge. Shows up as pass rate on hard tasks.</p></div>
+    <div class="axis"><b>Tier</b><p>Capability vs. price inside one generation (e.g. Haiku → Sonnet → Opus). Each new generation's mid tier tends to match the last flagship for less.</p></div>
+    <div class="axis"><b>Effort setting</b><p>How hard the same model thinks (Low → Max). Raises scores, but cost and latency rise faster.</p></div>
+  </div>
+  <ul class="notes">
+    <li>Names change across generations: Gemini Pro became Argon/Carbon and Flash became Hydrogen; OpenAI's tiers became Astra, Sol, Terra and Luna. Each model here has a <i>role</i> so lines stay comparable across renames.</li>
+    <li>New tiers appear: Fable now sits above Opus, Neon between Hydrogen and Carbon, Sol and Terra in GPT.</li>
+  </ul>
+
+  <h2>Lineage</h2>
+  <div class="controls">
+    <input type="search" id="search" list="search-options" placeholder="Search a family, tier or model…" aria-label="Search a family, tier or model">
+    <datalist id="search-options"></datalist>
+    <div class="toggle" role="group" aria-label="View">
+      <button type="button" id="mode-family" aria-pressed="true">Whole family</button>
+      <button type="button" id="mode-role" aria-pressed="false">One tier, across labs</button>
+    </div>
+    <select id="picker" aria-label="Family or tier"></select>
+  </div>
+  <div class="chart"><svg id="chart" role="img" aria-label="Lineage timeline"></svg></div>
+  <div class="legend">
+    <span>● major generation</span><span>• point release</span><span>◯ new tier or rename</span><span>faded = not yet checked against a source</span><span>dashed link = predecessor in another tier line</span>
+  </div>
+  <div class="detail" id="detail"><span class="sub">Select a model to see what changed, its predecessor and its source.</span></div>
+
+  <h2>Releases in view</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Model</th><th>Tier line</th><th>What changed</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="sub" id="scope" style="margin-top:12px"></p>
+</main>
+
+<script>
+const state = { mode: "family", pick: "claude", selected: null };
+let D, lines, releases, roles, families;
+
+const famColor = id => getComputedStyle(document.documentElement).getPropertyValue("--" + id).trim();
+const fmtDate = s => new Date(s + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+const el = (tag, attrs = {}, text) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+fetch("data/lineage.json")
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(init)
+  .catch(err => {
+    document.getElementById("detail").textContent = "Could not load data/lineage.json (" + err.message + "). Serve this folder over HTTP, e.g. python3 -m http.server.";
+  });
+
+function init(data) {
+  D = data;
+  families = Object.fromEntries(D.families.map(f => [f.id, f]));
+  roles = Object.fromEntries(D.roles.map(r => [r.id, r]));
+  lines = Object.fromEntries(D.lines.map(l => [l.id, l]));
+  releases = Object.fromEntries(D.releases.map(r => [r.id, r]));
+  document.getElementById("asof").textContent = "Data as of " + fmtDate(D.as_of) + ".";
+  document.getElementById("scope").textContent = D.scope;
+
+  const opts = document.getElementById("search-options");
+  const add = v => { const o = document.createElement("option"); o.value = v; opts.appendChild(o); };
+  D.families.forEach(f => add(f.name));
+  D.roles.forEach(r => add(r.label + " tier"));
+  D.lines.forEach(l => add(families[l.family].name + " " + l.name));
+  D.releases.forEach(r => add(r.name));
+
+  document.getElementById("mode-family").onclick = () => setMode("family");
+  document.getElementById("mode-role").onclick = () => setMode("role");
+  document.getElementById("picker").onchange = e => { state.pick = e.target.value; render(); };
+  document.getElementById("search").addEventListener("change", e => applySearch(e.target.value));
+  readHash();
+  render();
+}
+
+function setMode(mode, pick) {
+  state.mode = mode;
+  state.pick = pick || (mode === "family" ? "claude" : "flagship");
+  render();
+}
+
+function applySearch(q) {
+  const s = q.trim().toLowerCase();
+  if (!s) return;
+  const fam = D.families.find(f => f.name.toLowerCase() === s || f.lab.toLowerCase() === s);
+  if (fam) return setMode("family", fam.id);
+  const role = D.roles.find(r => s === r.label.toLowerCase() || s === r.label.toLowerCase() + " tier");
+  if (role) return setMode("role", role.id);
+  const line = D.lines.find(l => (families[l.family].name + " " + l.name).toLowerCase() === s);
+  if (line) { state.selected = null; return setMode("family", line.family); }
+  const rel = D.releases.find(r => r.name.toLowerCase() === s) || D.releases.find(r => r.name.toLowerCase().includes(s));
+  if (rel) { state.mode = "family"; state.pick = lines[rel.line].family; state.selected = rel.id; return render(); }
+}
+
+function visibleLines() {
+  const ls = state.mode === "family"
+    ? D.lines.filter(l => l.family === state.pick)
+    : D.lines.filter(l => l.role === state.pick);
+  return ls.sort((a, b) => roles[a.role].rank - roles[b.role].rank || a.family.localeCompare(b.family));
+}
+
+function render() {
+  document.getElementById("mode-family").setAttribute("aria-pressed", state.mode === "family");
+  document.getElementById("mode-role").setAttribute("aria-pressed", state.mode === "role");
+  const picker = document.getElementById("picker");
+  picker.innerHTML = "";
+  const choices = state.mode === "family"
+    ? D.families.map(f => [f.id, f.name + " (" + f.lab + ")"])
+    : D.roles.filter(r => D.lines.some(l => l.role === r.id)).map(r => [r.id, r.label]);
+  choices.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; picker.appendChild(o); });
+  picker.value = state.pick;
+
+  const ls = visibleLines();
+  const inView = D.releases.filter(r => ls.some(l => l.id === r.line));
+  if (state.selected && !inView.some(r => r.id === state.selected)) state.selected = null;
+  drawChart(ls, inView);
+  drawRows(inView);
+  drawDetail();
+  writeHash();
+}
+
+function drawChart(ls, inView) {
+  const svg = document.getElementById("chart");
+  svg.innerHTML = "";
+  const left = 190, right = 30, top = 34, laneH = 54;
+  const width = Math.max(820, svg.parentElement.clientWidth);
+  const height = top + ls.length * laneH + 10;
+  svg.setAttribute("width", width); svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  const t0 = new Date("2024-01-01").getTime(), t1 = new Date(D.as_of).getTime() + 20 * 864e5;
+  const x = d => left + (new Date(d).getTime() - t0) / (t1 - t0) * (width - left - right);
+  const laneY = Object.fromEntries(ls.map((l, i) => [l.id, top + i * laneH + laneH / 2]));
+
+  for (const y of [2024, 2025, 2026]) {
+    const xx = x(y + "-01-01");
+    svg.appendChild(el("line", { x1: xx, x2: xx, y1: top - 14, y2: height, stroke: "#e3e3de" }));
+    svg.appendChild(el("text", { x: xx + 4, y: top - 18 }, String(y)));
+  }
+  ls.forEach(l => {
+    const y = laneY[l.id];
+    svg.appendChild(el("line", { x1: left, x2: width - right, y1: y, y2: y, stroke: "#f0f0ec" }));
+    const label = state.mode === "role" ? families[l.family].name + " " + l.name : l.name;
+    svg.appendChild(el("text", { x: 12, y: y - 2, class: "lane-label" }, label.length > 26 ? label.slice(0, 25) + "…" : label));
+    svg.appendChild(el("text", { x: 12, y: y + 14 }, roles[l.role].label));
+  });
+
+  // Links to predecessors: solid inside a line, dashed across lines.
+  inView.forEach(r => {
+    const p = r.predecessor && releases[r.predecessor];
+    if (!p || laneY[p.line] == null) return;
+    const color = famColor(lines[r.line].family);
+    const same = p.line === r.line;
+    svg.appendChild(el("path", {
+      d: same ? `M${x(p.date)},${laneY[p.line]} L${x(r.date)},${laneY[r.line]}`
+              : `M${x(p.date)},${laneY[p.line]} C${x(r.date)},${laneY[p.line]} ${x(p.date)},${laneY[r.line]} ${x(r.date)},${laneY[r.line]}`,
+      fill: "none", stroke: color, "stroke-width": same ? 2 : 1.5, "stroke-dasharray": same ? "" : "4 3", opacity: same ? 0.55 : 0.8
+    }));
+  });
+
+  inView.forEach(r => {
+    const color = famColor(lines[r.line].family);
+    const g = el("g", { class: "dot" + (r.id === state.selected ? " selected" : ""), tabindex: 0, role: "button", "aria-label": r.name + ", " + fmtDate(r.date) });
+    const radius = r.kind === "major" ? 7 : r.kind === "point" ? 4.5 : 6;
+    const hollow = r.kind === "new-tier" || r.kind === "rename";
+    g.appendChild(el("circle", {
+      class: "mark", cx: x(r.date), cy: laneY[r.line], r: radius,
+      fill: hollow ? "#fff" : color, stroke: color, "stroke-width": hollow ? 2.5 : 1.5,
+      "fill-opacity": r.confidence === "unverified" && !hollow ? 0.3 : 1
+    }));
+    g.appendChild(el("title", {}, r.name + " · " + fmtDate(r.date)));
+    if (r.id === state.selected || r.kind !== "point") {
+      g.appendChild(el("text", { x: x(r.date), y: laneY[r.line] - 11, "text-anchor": "middle" }, r.generation));
+    }
+    g.onclick = () => select(r.id);
+    g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(r.id); } };
+    svg.appendChild(g);
+  });
+}
+
+function drawRows(inView) {
+  const tbody = document.getElementById("rows");
+  tbody.innerHTML = "";
+  [...inView].sort((a, b) => b.date.localeCompare(a.date)).forEach(r => {
+    const tr = document.createElement("tr");
+    tr.className = "row" + (r.id === state.selected ? " selected" : "");
+    const l = lines[r.line];
+    [fmtDate(r.date), r.name, families[l.family].name + " " + l.name, r.change].forEach(t => {
+      const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
+    });
+    tr.onclick = () => select(r.id);
+    tbody.appendChild(tr);
+  });
+}
+
+function drawDetail() {
+  const box = document.getElementById("detail");
+  const r = state.selected && releases[state.selected];
+  if (!r) { box.innerHTML = '<span class="sub">Select a model to see what changed, its predecessor and its source.</span>'; return; }
+  const l = lines[r.line];
+  const p = r.predecessor && releases[r.predecessor];
+  const kindText = { major: "Major generation", point: "Point release", "new-tier": "New tier", rename: "Renamed tier" }[r.kind];
+  box.innerHTML = "";
+  const h = document.createElement("h3"); h.textContent = r.name;
+  const badge = document.createElement("span"); badge.className = "badge " + r.confidence; badge.textContent = r.confidence;
+  badge.title = D.confidence_levels[r.confidence]; h.appendChild(badge);
+  const meta = document.createElement("div"); meta.className = "meta";
+  meta.textContent = `${fmtDate(r.date)} · ${families[l.family].lab} · ${l.name} (${roles[l.role].label}) · ${kindText} · generation ${r.generation}`;
+  const change = document.createElement("p"); change.style.margin = "0 0 8px"; change.textContent = r.change;
+  const lineage = document.createElement("div"); lineage.className = "meta";
+  if (p) {
+    const crossed = p.line !== r.line;
+    lineage.append("Predecessor: ");
+    const b = document.createElement("button"); b.className = "linklike"; b.textContent = p.name; b.onclick = () => select(p.id);
+    lineage.append(b, crossed ? ` (in the ${lines[p.line].name} line: this release started a new tier line)` : " (same tier line)");
+  } else {
+    lineage.textContent = "Predecessor: none in this data (start of the line since 2024, or a new tier).";
+  }
+  const succ = D.releases.filter(x => x.predecessor === r.id);
+  if (succ.length) {
+    lineage.append(document.createElement("br"), "Successor: ");
+    succ.forEach((s, i) => {
+      const b = document.createElement("button"); b.className = "linklike"; b.textContent = s.name; b.onclick = () => select(s.id);
+      if (i) lineage.append(", ");
+      lineage.append(b);
+    });
+  }
+  const src = document.createElement("div"); src.className = "meta";
+  if (r.source) {
+    const a = document.createElement("a"); a.className = "link"; a.href = r.source; a.target = "_blank"; a.rel = "noopener"; a.textContent = new URL(r.source).hostname;
+    src.append("Source: ", a);
+  } else {
+    src.textContent = "Source: none yet. Add one to data/lineage.json and mark it sourced.";
+  }
+  box.append(h, meta, change, lineage, src);
+}
+
+function select(id) {
+  const r = releases[id];
+  if (state.mode === "family" && lines[r.line].family !== state.pick) state.pick = lines[r.line].family;
+  if (state.mode === "role" && lines[r.line].role !== state.pick) { state.mode = "family"; state.pick = lines[r.line].family; }
+  state.selected = id;
+  render();
+}
+
+let lastHash = "";
+function writeHash() {
+  lastHash = `${state.mode}=${state.pick}` + (state.selected ? `&model=${state.selected}` : "");
+  history.replaceState(null, "", "#" + lastHash);
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get("family") && families[p.get("family")]) { state.mode = "family"; state.pick = p.get("family"); }
+  if (p.get("role") && roles[p.get("role")]) { state.mode = "role"; state.pick = p.get("role"); }
+  if (p.get("model") && releases[p.get("model")]) state.selected = p.get("model");
+}
+window.addEventListener("resize", () => D && render());
+window.addEventListener("hashchange", () => {
+  if (!D || location.hash.slice(1) === lastHash) return;
+  state.selected = null; readHash(); render();
+});
+</script>
+</body>
+</html>
